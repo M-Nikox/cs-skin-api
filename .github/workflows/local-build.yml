@@ -19,9 +19,14 @@ jobs:
       - name: Ensure extern submodules are checked out
         shell: pwsh
         run: |
+          New-Item -ItemType Directory -Force "$env:RUNNER_TEMP\vcpkg-archives" | Out-Null
           if (-not (Test-Path "extern/CommonLibSSE-NG/CMakeLists.txt")) {
             Remove-Item -Recurse -Force -ErrorAction SilentlyContinue "extern/CommonLibSSE-NG"
-            git clone --depth 1 --recurse-submodules https://github.com/alandtse/CommonLibVR.git extern/CommonLibSSE-NG
+            git clone --no-checkout https://github.com/alandtse/CommonLibVR.git extern/CommonLibSSE-NG
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            git -C extern/CommonLibSSE-NG checkout 94faaed0c
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            git -C extern/CommonLibSSE-NG submodule update --init --recursive
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           }
           if (-not (Test-Path "extern/Streamline-DX12/include")) {
@@ -35,15 +40,24 @@ jobs:
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           }
 
+      - name: Cache vcpkg binary archives
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}\vcpkg-archives
+          key: cs-vcpkg-x64-rel-${{ hashFiles('vcpkg.json', 'vcpkg-configuration.json') }}
+          save-always: true
+
       - name: Setup Build Environment
         uses: ./.github/actions/setup-build-environment
         with:
-          cache-key-suffix: "cpp-local-pr"
+          cache-key-suffix: "cpp-local-pr-v2"
           cmake-preset: "PR"
           build-dir: "build/PR"
 
       - name: Build Community Shaders (PR preset)
         uses: lukka/run-cmake@v10
+        env:
+          VCPKG_BINARY_SOURCES: clear;files,${{ runner.temp }}\vcpkg-archives,readwrite
         with:
           configurePreset: "PR"
           buildPreset: "PR"
