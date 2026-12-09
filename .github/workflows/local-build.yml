@@ -16,23 +16,33 @@ jobs:
         with:
           submodules: recursive
 
-      - name: Ensure extern submodules are checked out
+      - name: Ensure extern submodules are checked out at official CS commits
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force "$env:RUNNER_TEMP\vcpkg-archives" | Out-Null
           if (-not (Test-Path "extern/CommonLibSSE-NG/CMakeLists.txt")) {
             Remove-Item -Recurse -Force -ErrorAction SilentlyContinue "extern/CommonLibSSE-NG"
-            git clone --branch v16.5.0 --depth 1 --recurse-submodules https://github.com/alandtse/CommonLibVR.git extern/CommonLibSSE-NG
+            git clone --no-checkout https://github.com/alandtse/CommonLibVR.git extern/CommonLibSSE-NG
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            git -C extern/CommonLibSSE-NG checkout 8f4205da56f01cbe98557422c008a5719c180fb9
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            git -C extern/CommonLibSSE-NG submodule update --init --recursive
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           }
           if (-not (Test-Path "extern/Streamline-DX12/include")) {
             Remove-Item -Recurse -Force -ErrorAction SilentlyContinue "extern/Streamline-DX12"
-            git clone --depth 1 https://github.com/NVIDIAGameWorks/Streamline.git extern/Streamline-DX12
+            git clone --no-checkout https://github.com/NVIDIAGameWorks/Streamline.git extern/Streamline-DX12
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            git -C extern/Streamline-DX12 checkout a9ed1f58436864891f68b0458300464dc53d9a69
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           }
           if (-not (Test-Path "extern/FidelityFX-SDK/sdk/CMakeLists.txt")) {
             Remove-Item -Recurse -Force -ErrorAction SilentlyContinue "extern/FidelityFX-SDK"
-            git clone --depth 1 --branch optiscaler-build --recurse-submodules https://github.com/alandtse/FidelityFX-SDK-DX11.git extern/FidelityFX-SDK
+            git clone --no-checkout https://github.com/alandtse/FidelityFX-SDK-DX11.git extern/FidelityFX-SDK
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            git -C extern/FidelityFX-SDK checkout 054f0ade7bd443710644ecb2564936281821f532
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            git -C extern/FidelityFX-SDK submodule update --init --recursive
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           }
 
@@ -48,20 +58,9 @@ jobs:
       - name: Setup Build Environment
         uses: ./.github/actions/setup-build-environment
         with:
-          cache-key-suffix: "cpp-local-pr-v3"
+          cache-key-suffix: "cpp-local-pr-v4"
           cmake-preset: "PR"
           build-dir: "build/PR"
-
-      - name: Patch RenderTargetData.h for SDK D3D11 types
-        shell: pwsh
-        run: |
-          $f = "extern/CommonLibSSE-NG/include/RE/R/RenderTargetData.h"
-          $c = Get-Content -Raw $f
-          if ($c -match 'REX::W32::ID3D11') {
-            $c = $c -replace '#include\s+[<"]REX/W32/D3D11\.h[>"]', "#include <d3d11.h>"
-            $c = $c -replace 'REX::W32::ID3D11', '::ID3D11'
-            Set-Content -Path $f -Value $c -NoNewline
-          }
 
       - name: Configure and Build Community Shaders (PR preset)
         shell: pwsh
