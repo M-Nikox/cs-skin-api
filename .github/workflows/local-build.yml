@@ -52,6 +52,17 @@ jobs:
           cmake-preset: "PR"
           build-dir: "build/PR"
 
+      - name: Patch RenderTargetData.h for SDK D3D11 types
+        shell: pwsh
+        run: |
+          $f = "extern/CommonLibSSE-NG/include/RE/R/RenderTargetData.h"
+          $c = Get-Content -Raw $f
+          if ($c -match 'REX::W32::ID3D11') {
+            $c = $c -replace '#include\s+[<"]REX/W32/D3D11\.h[>"]', "#include <d3d11.h>"
+            $c = $c -replace 'REX::W32::ID3D11', '::ID3D11'
+            Set-Content -Path $f -Value $c -NoNewline
+          }
+
       - name: Configure and Build Community Shaders (PR preset)
         shell: pwsh
         env:
