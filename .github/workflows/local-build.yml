@@ -22,11 +22,7 @@ jobs:
           New-Item -ItemType Directory -Force "$env:RUNNER_TEMP\vcpkg-archives" | Out-Null
           if (-not (Test-Path "extern/CommonLibSSE-NG/CMakeLists.txt")) {
             Remove-Item -Recurse -Force -ErrorAction SilentlyContinue "extern/CommonLibSSE-NG"
-            git clone --no-checkout https://github.com/alandtse/CommonLibVR.git extern/CommonLibSSE-NG
-            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-            git -C extern/CommonLibSSE-NG checkout 94faaed0c
-            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-            git -C extern/CommonLibSSE-NG submodule update --init --recursive
+            git clone --branch v16.5.0 --depth 1 --recurse-submodules https://github.com/alandtse/CommonLibVR.git extern/CommonLibSSE-NG
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           }
           if (-not (Test-Path "extern/Streamline-DX12/include")) {
@@ -45,22 +41,26 @@ jobs:
         with:
           path: ${{ runner.temp }}\vcpkg-archives
           key: cs-vcpkg-x64-rel-${{ hashFiles('vcpkg.json', 'vcpkg-configuration.json') }}
+          restore-keys: |
+            cs-vcpkg-x64-rel-
           save-always: true
 
       - name: Setup Build Environment
         uses: ./.github/actions/setup-build-environment
         with:
-          cache-key-suffix: "cpp-local-pr-v2"
+          cache-key-suffix: "cpp-local-pr-v3"
           cmake-preset: "PR"
           build-dir: "build/PR"
 
-      - name: Build Community Shaders (PR preset)
-        uses: lukka/run-cmake@v10
+      - name: Configure and Build Community Shaders (PR preset)
+        shell: pwsh
         env:
           VCPKG_BINARY_SOURCES: clear;files,${{ runner.temp }}\vcpkg-archives,readwrite
-        with:
-          configurePreset: "PR"
-          buildPreset: "PR"
+        run: |
+          cmake --preset PR
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cmake --build --preset PR --parallel -- /m
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Upload built Community Shaders AIO
         if: success()
