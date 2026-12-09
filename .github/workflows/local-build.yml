@@ -1,0 +1,57 @@
+name: Build Community Shaders (Local Skin API)
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-2025
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Ensure extern submodules are checked out
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "extern/CommonLibSSE-NG/CMakeLists.txt")) {
+            Remove-Item -Recurse -Force -ErrorAction SilentlyContinue "extern/CommonLibSSE-NG"
+            git clone --depth 1 --recurse-submodules https://github.com/alandtse/CommonLibVR.git extern/CommonLibSSE-NG
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+          if (-not (Test-Path "extern/Streamline-DX12/include")) {
+            Remove-Item -Recurse -Force -ErrorAction SilentlyContinue "extern/Streamline-DX12"
+            git clone --depth 1 https://github.com/NVIDIAGameWorks/Streamline.git extern/Streamline-DX12
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+          if (-not (Test-Path "extern/FidelityFX-SDK/sdk/CMakeLists.txt")) {
+            Remove-Item -Recurse -Force -ErrorAction SilentlyContinue "extern/FidelityFX-SDK"
+            git clone --depth 1 --branch optiscaler-build --recurse-submodules https://github.com/alandtse/FidelityFX-SDK-DX11.git extern/FidelityFX-SDK
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+
+      - name: Setup Build Environment
+        uses: ./.github/actions/setup-build-environment
+        with:
+          cache-key-suffix: "cpp-local-pr"
+          cmake-preset: "PR"
+          build-dir: "build/PR"
+
+      - name: Build Community Shaders (PR preset)
+        uses: lukka/run-cmake@v10
+        with:
+          configurePreset: "PR"
+          buildPreset: "PR"
+
+      - name: Upload built Community Shaders AIO
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: CommunityShaders-Local-SkinAPI
+          path: dist/
+          if-no-files-found: error
