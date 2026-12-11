@@ -1,4 +1,5 @@
 #include "Deferred.h"
+#include "Features/Skin.h"
 #include "Features/Upscaling.h"
 #include "FrameAnnotations.h"
 #include "Globals.h"
@@ -78,17 +79,17 @@ SKSE_PLUGIN_QUERY(const SKSE::QueryInterface*, SKSE::PluginInfo* pluginInfo)
 	return true;
 }
 
-extern "C" DLLEXPORT void CS_Skin_SetActorSweat(std::uint32_t a_actorFormID, float a_level)
+extern "C" __declspec(dllexport) void CS_Skin_SetActorSweat(std::uint32_t a_actorFormID, float a_level)
 {
 	globals::features::skin.SetExternalActorSweat(a_actorFormID, a_level);
 }
 
-extern "C" DLLEXPORT void CS_Skin_SetGeometrySweat(std::uint32_t a_actorFormID, const RE::BSGeometry* a_geometry, float a_level)
+extern "C" __declspec(dllexport) void CS_Skin_SetGeometrySweat(std::uint32_t a_actorFormID, const RE::BSGeometry* a_geometry, float a_level)
 {
 	globals::features::skin.SetExternalGeometrySweat(a_actorFormID, a_geometry, a_level);
 }
 
-extern "C" DLLEXPORT void CS_Skin_ClearActorSweat(std::uint32_t a_actorFormID)
+extern "C" __declspec(dllexport) void CS_Skin_ClearActorSweat(std::uint32_t a_actorFormID)
 {
 	globals::features::skin.ClearExternalActorSweat(a_actorFormID);
 }
