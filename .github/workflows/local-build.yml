@@ -1,0 +1,55 @@
+name: Build Community Shaders 2.0.6 (Skin API)
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-2025
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Prepare vcpkg binary cache folder
+        shell: pwsh
+        run: New-Item -ItemType Directory -Force "$env:RUNNER_TEMP\vcpkg-archives" | Out-Null
+
+      - name: Cache vcpkg binary archives
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}\vcpkg-archives
+          key: cs-vcpkg-x64-rel-${{ hashFiles('vcpkg.json', 'vcpkg-configuration.json') }}
+          restore-keys: |
+            cs-vcpkg-x64-rel-
+          save-always: true
+
+      - name: Setup Build Environment
+        uses: ./.github/actions/setup-build-environment
+        with:
+          cache-key-suffix: "cpp-v2.0.6-pr"
+          cmake-preset: "PR"
+          build-dir: "build/PR"
+
+      - name: Configure and Build Community Shaders (PR preset)
+        shell: pwsh
+        env:
+          VCPKG_BINARY_SOURCES: clear;files,${{ runner.temp }}\vcpkg-archives,readwrite
+        run: |
+          cmake --preset PR
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cmake --build --preset PR --parallel -- /m
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Upload built Community Shaders 2.0.6
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: CommunityShaders-2.0.6-SkinAPI
+          path: dist/
+          if-no-files-found: error
